@@ -81,7 +81,7 @@
 | **Version CLI OpenCode** | `opencode v2.6.7` | OK |
 | **Service OpenCode local** | `http://127.0.0.1:28894` | Actif |
 | **Dossier de config global** | `C:\Users\jean\.config\opencode` | OK |
-| **Fichier de config global** | `C:\Users\jean\.config\opencode\opencode.json` | OK *(alerte clé TinyFish, voir §7)* |
+| **Fichier de config global** | `C:\Users\jean\.config\opencode\opencode.json` | OK (aucun secret en clair) |
 | **Clés principales de `opencode.json`** | `mcp`, `watcher`, `permissions`, `instructions` | Configurées |
 | **Variables de redirection** | `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME` | Non définies (chemins par défaut) |
 | **Fichier de règles globales** | `C:\Users\jean\.config\opencode\global_rules.md` | Présent et référencé |
@@ -126,7 +126,7 @@ Pour remonter cet environnement proprement sur un nouveau PC Windows (avec Node.
    Puis connecter GitHub Copilot dans OpenCode via `/connect`.
 
 2. **Installer Ollama (sans démarrage automatique Windows)** :
-   - Installer Ollama pour Windows (`winget install --id Ollama.Ollama --exact` ou via l'installeur officiel `OllamaSetup.exe` — version installée : `[À COMPLÉTER]`).
+   - Installer Ollama pour Windows (`winget install --id Ollama.Ollama --exact` ou via l'installeur officiel `OllamaSetup.exe` — version installée : `0.40.26`).
    - Ouvrir **Gestionnaire des tâches (`Ctrl + Maj + Échap`) → Applications de démarrage → Ollama → Désactiver** afin que 0 Mo de RAM ne soit consommé au repos.
 
 3. **Télécharger les 3 modèles locaux** :
@@ -248,13 +248,11 @@ Chaque serveur MCP actif injecte la définition de ses outils dans le contexte �
 
 ## 7. Sécurité, maintenance et dépannage rapide
 
-### Action sécurité prioritaire identifiée par l'audit
+### Point sécurité corrigé (25/12/2026)
 
-> ⚠️ **Point à corriger dès que possible :** l'audit du 25/12/2026 a détecté une **clé API TinyFish écrite littéralement** dans l'en-tête `X-API-Key` de `C:\Users\jean\.config\opencode\opencode.json`, alors que la variable d'environnement utilisateur `TINYFISH_API_KEY` existe déjà.
+> ✅ **Corrigé et vérifié :** la clé API TinyFish a été renouvelée dans la variable d'environnement utilisateur Windows `TINYFISH_API_KEY`, et la valeur littérale dans l'en-tête `X-API-Key` de `C:\Users\jean\.config\opencode\opencode.json` a été remplacée par `{env:TINYFISH_API_KEY}`. Les 5 serveurs MCP sont confirmés connectés (en vert) dans OpenCode, sans aucun secret en clair dans la configuration.
 >
-> **Correction recommandée :**
-> 1. Régénérer la clé TinyFish sur le tableau de bord TinyFish si nécessaire et mettre à jour la variable utilisateur `TINYFISH_API_KEY`.
-> 2. Remplacer la valeur littérale dans `opencode.json` par une référence à la variable d'environnement (`{env:TINYFISH_API_KEY}`), puis lancer `opencode reload` et `opencode mcp list`.
+> *Note :* éviter de relancer `tinyfish connect --all` sans raison, car le CLI TinyFish réécrit la clé littéralement dans `opencode.json`.
 
 ### Règles de sécurité permanentes
 
