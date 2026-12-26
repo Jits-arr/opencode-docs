@@ -13,7 +13,7 @@
 2. [Vue d'ensemble de mon installation optimisée](#2-vue-densemble-de-mon-installation-optimisée)
 3. [Installation et reproductibilité (clé en main)](#3-installation-et-reproductibilité-clé-en-main)
 4. [Choix et optimisation des modèles (Cloud vs Local)](#4-choix-et-optimisation-des-modèles-cloud-vs-local)
-5. [Serveurs MCP, Skills personnalisés et pont WSL2](#5-serveurs-mcp-skills-personnalisés-et-pont-wsl2)
+5. [Serveurs MCP, Subagents, Skills personnalisés et pont WSL2](#5-serveurs-mcp-subagents-skills-personnalisés-et-pont-wsl2)
 6. [Mode d'emploi au quotidien (En ligne, Hors-ligne & WSL)](#6-mode-demploi-au-quotidien-en-ligne-hors-ligne--wsl)
 7. [Sécurité, garde-fous `shell`, maintenance et dépannage rapide](#7-sécurité-garde-fous-shell-maintenance-et-dépannage-rapide)
 
@@ -26,23 +26,25 @@
 | Concept | Analogie simple | Réalité technique exacte | Exemple dans mon setup |
 |---|---|---|---|
 | **LLM** *(Large Language Model)* | Le **cerveau** qui lit et rédige | Modèle neuronal qui prédit le prochain token à partir d'un texte. Seul, il ne peut ni lire un dossier ni lancer une commande. | `ministral-3:3b`, `qwen3.5:4b`, modèles derrière Copilot |
-| **Agent IA** | Le **pilote** dans le cockpit | Programme qui place un LLM dans une boucle d'action : *raisonner → appeler un outil → lire le résultat → corriger → répondre*. | **OpenCode** (`v2.6.7`) |
-| **Subagent** *(Sous-agent)* | Le **spécialiste** dans un bureau séparé | Agent enfant doté de son propre contexte isolé et de permissions dédiées, qui exécute une tâche ciblée sans alourdir la session principale. | **`@gh`** (`~/.config/opencode/agents/gh.md`) |
+| **Agent IA** | Le **pilote** dans le cockpit | Programme qui place un LLM dans une boucle d'action : *raisonner → appeler un outil → lire le résultat → corriger → répondre*. | **OpenCode** (`v2.6.7`, `build` / `plan` via `Tab`) |
+| **Subagent** *(Sous-agent)* | Le **spécialiste** dans un bureau séparé | Agent enfant doté de son propre contexte isolé et de permissions dédiées, qui exécute une tâche ciblée sans alourdir la session principale. | **`@gh`** (`agents/gh.md`), **`@reviewer`** (`agents/reviewer.md`) |
 | **Provider** *(Fournisseur)* | La **station-service / serveur** qui héberge le cerveau | Service (cloud ou local) qui expose une API permettant d'interroger un ou plusieurs LLM. | **GitHub Copilot** (cloud), **Ollama** (local) |
 | **MCP** *(Model Context Protocol)* | Les **prises USB universelles** | Protocole standard qui branche des outils externes (web, docs, GitHub, raisonnement) sur un agent sans coder d'intégration sur-mesure. | `tinyfish`, `context7`, `gh_grep`, `github`, `sequential-thinking` |
 | **Rules / Instructions** | Le **manuel de consignes** permanent | Fichier texte court injecté automatiquement dans chaque session pour fixer mes habitudes universelles (français, UTF-8 sans BOM, rigueur, routage WSL). | `C:\Users\jean\.config\opencode\global_rules.md` (< 20 lignes) |
-| **Skills & Commands** | Des **fiches réflexes** métier & raccourcis | Modes d'emploi spécialisés chargés uniquement à la demande (0 token au repos) et commandes slash réutilisables. | `@contract-first` (`/contract`), `@wsl-projects` (`/sync-wsl`), skills TinyFish |
+| **Skills & Commands** | Des **fiches réflexes** métier & raccourcis | Modes d'emploi spécialisés chargés uniquement à la demande (0 token au repos) et commandes slash réutilisables. | `@contract-first` (`/contract`), `@wsl-projects` (`/sync-wsl`), `/handoff`, skills TinyFish |
 | **Ignore / Permissions** | Les **zones interdites & garde-fous** | Règles qui excluent les fichiers de build de la surveillance (`watcher.ignore`) et contrôlent les accès fichiers, dossiers externes, secrets, MCP et commandes `shell` destructives (`permissions`). | 21 motifs `watcher.ignore` + permissions fichiers/MCP + garde-fous `shell` (`ask`/`deny`) |
 
 ### Schéma d'architecture de mon installation optimisée
 
 ```text
 opencode (en ligne — installation unique côté Windows)
-  OpenCode v2 + GitHub Copilot (Ctrl+T : variante intelligence)
+  OpenCode v2 + GitHub Copilot (Ctrl+T : variante intelligence | Tab : build <-> plan)
   MCP web/docs/code en ligne ; github_* refusé sur build
-  ├── @gh (agents/gh.md)               -> seul sous-agent autorisé pour GitHub MCP
+  ├── @gh (agents/gh.md)               -> seul sous-agent autorisé pour GitHub MCP (edit: deny)
+  ├── @reviewer (agents/reviewer.md)   -> sous-agent d'audit critique en lecture seule (edit: deny)
   ├── @contract-first + /contract      -> contrats formels (requires/ensures/invariants + oracle)
-  └── @wsl-projects + /sync-wsl        -> pont propre vers WSL2 (/home/jean/Documents_WSL + jplag global)
+  ├── @wsl-projects + /sync-wsl        -> pont propre vers WSL2 (/home/jean/Documents_WSL + jplag global)
+  └── /handoff (commands/handoff.md)   -> relais propre vers une session neuve sans plugin mémoire lourd
 
 opencode-local (Turbo, hors-ligne — zéro doublon Ollama dans WSL)
   OpenCode --standalone -> Ollama Windows 127.0.0.1:11434
@@ -55,7 +57,7 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 
 ### Rôle exact de chaque brique
 
-- **OpenCode (`v2.6.7`)** : mon **agent terminal unique côté Windows**. Il tourne en local avec un service d'arrière-plan (`http://127.0.0.1:28894`), lit mes fichiers Windows, pilote mes projets Linux dans WSL2 à la demande via `wsl -d Ubuntu bash -lc "..."` (sans nécessiter de seconde installation d'OpenCode dans WSL), applique mes règles globales et gère mes serveurs MCP, skills et sous-agents.
+- **OpenCode (`v2.6.7`)** : mon **agent terminal unique côté Windows**. Il tourne en local avec un service d'arrière-plan (`http://127.0.0.1:28894`), lit mes fichiers Windows, pilote mes projets Linux dans WSL2 à la demande via `wsl -d Ubuntu bash -lc "..."` (sans nécessiter de seconde installation d'OpenCode dans WSL), applique mes règles globales et gère mes serveurs MCP, skills, commandes et sous-agents.
 - **GitHub Copilot** : mon **fournisseur cloud** en mode `opencode` ; le modèle est sélectionné dans OpenCode (avec bascule `Ctrl + T` pour la variante `intelligence`, validée à **96/100** dans [Benchmark_OpenCode.md](./Benchmark_OpenCode.md)) et aucune valeur `model` n'est épinglée globalement.
 - **Ollama (`v0.40.26`)** : mon **unique moteur d'inférence local** (`http://127.0.0.1:11434`, installé uniquement sous Windows pour éviter toute duplication de poids sur le SSD). Trois modèles sont installés ; le profil Turbo exécute `qwen3.5:4b` sur le CPU et la RAM, avec l'accès cloud désactivé.
 
@@ -74,8 +76,10 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 | **Clés principales de `opencode.json`** | `$schema`, `mcp`, `watcher`, `permissions`, `instructions` | Configurées et validées (`opencode debug config`) |
 | **Fichier de règles globales** | `C:\Users\jean\.config\opencode\global_rules.md` | Allégé (< 20 lignes) + routage auto vers `wsl-projects` |
 | **Subagent GitHub isolé** | `C:\Users\jean\.config\opencode\agents\gh.md` | Actif (`@gh`, outils `github_*` disponibles uniquement dans son contexte isolé) |
+| **Subagent Reviewer (lecture seule)** | `C:\Users\jean\.config\opencode\agents\reviewer.md` | Actif (`@reviewer`, `mode: subagent`, `edit: deny` pour audit critique avant rendu/commit) |
 | **Skill & commande Contract-First** | `skills\contract-first\SKILL.md` + `commands\contract.md` | Actifs (`@contract-first` / `/contract`) |
 | **Skill & commande Projets WSL** | `skills\wsl-projects\SKILL.md` (`scripts\sync_projects.py`) + `commands\sync-wsl.md` | Actifs (`@wsl-projects` auto-détecté / `/sync-wsl`) |
+| **Commande Handoff inter-sessions** | `C:\Users\jean\.config\opencode\commands\handoff.md` | Active (`/handoff`, résumé compact prêt à coller dans une session fraîche) |
 | **Racine projets WSL2 (Ubuntu)** | `/home/jean/Documents_WSL` (`\\wsl.localhost\Ubuntu\home\jean\Documents_WSL`) | Pilotée depuis OpenCode Windows (LF préservé) |
 | **JPlag global dans WSL2** | `~/.local/share/jplag/jplag.jar` + lanceur `~/.local/bin/jplag` | Global (`JPlag CLI 6.3.0`, OpenJDK `25.0.5.1`, sans `sudo`) |
 | **Profil PowerShell (`$PROFILE`)** | `C:\Users\jean\OneDrive\Documenten\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` | `opencode-local`, `ask-local`, `ollama-off` (`qwen3.5:4b`, no-thinking, 32k, KV `q8_0`, Flash Attention, 14 threads `BelowNormal`) |
@@ -88,11 +92,13 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
    Fichier central au format OpenCode v2. Contient les 5 serveurs MCP, la surveillance de fichiers et les permissions ordonnées (fichiers, secrets, dossiers externes, isolation MCP et garde-fous `shell`).
 2. **`C:\Users\jean\.config\opencode\global_rules.md` (< 20 lignes)**
    Référencé par `instructions: ["~/.config/opencode/global_rules.md"]`. Volontairement très concis pour minimiser la consommation de tokens à chaque message : français direct et structuré, UTF-8 sans BOM, chemins relatifs `/`, type hints Python, utilisation de `context7` en cas de doute d'API, rappel matériel propre à `Aspire3` (**compiler LaTeX via `latexmk -pdf` et Java via `javac`/`java` côté Windows uniquement, jamais dans WSL**), et règle d'une ligne demandant de charger `wsl-projects` dès qu'une tâche touche WSL, Ubuntu, `Documents_WSL` ou un projet absent du dossier Windows courant.
-3. **`C:\Users\jean\.config\opencode\agents\gh.md` (Subagent `@gh`)**
-   Isole le serveur MCP `github` : au niveau global, `github_*` est en `deny` (ce qui retire totalement ses outils et instructions du prompt système de l'agent principal `build`), et seul le sous-agent `gh` réautorise `github_*: allow` dans sa propre session enfant en lecture seule locale (`edit: deny`).
+3. **Sous-agents isolés (`agents\gh.md` et `agents\reviewer.md`)** :
+   - **`@gh` (`agents\gh.md`)** : isole le serveur MCP `github` (`github_*: deny` à la racine, réautorisé uniquement dans `gh` en lecture seule locale `edit: deny`).
+   - **`@reviewer` (`agents\reviewer.md`)** : sous-agent d'audit critique en lecture seule stricte (`mode: subagent`, `edit: deny`, `subagent: deny`, commandes `git diff/status/log` et `pytest`/`unittest` autorisées), inspiré du rôle *Oracle* d'`oh-my-opencode-slim` sans la surcharge multi-agents. Idéal avant un rendu de TP, un hackathon ou une PR pour traquer bugs, cas limites, fuites train/test ML et erreurs LaTeX avec un regard neuf non biaisé par l'historique de codage.
 4. **Skills personnalisés (`skills/`) & commandes slash (`commands/`)** :
    - **`contract-first` (`@contract-first` / `/contract`)** : méthodologie formelle inspirée de Rattle (préconditions `requires`, postconditions `ensures`, invariants de boucle et vérification différentielle par oracle aléatoire déterministe).
    - **`wsl-projects` (`@wsl-projects` / `/sync-wsl`)** : carte légère des projets stockés dans `/home/jean/Documents_WSL` + protocole strict Windows → WSL (`wsl -d Ubuntu bash -lc "..."`, préservation des fins de ligne `LF` et permissions `chmod +x`). Inclut `scripts/sync_projects.py` pour mettre à jour automatiquement la liste des projets dans le champ `description:` du frontmatter YAML sans réveiller la VM WSL à l'ouverture de PowerShell.
+   - **`/handoff` (`commands/handoff.md`)** : alternative ultra-légère aux plugins de mémoire vectorielle lourds (`opencode-mem`) — synthétise en fin de longue session l'objectif, les décisions prises, les fichiers modifiés, les pièges découverts et les prochaines étapes dans un bloc prêt à coller dans une session neuve.
 5. **Surveillance `watcher.ignore` (21 motifs) vs `permissions` (règles ordonnées)** :
    - **`watcher.ignore`** exclut de l'observation temps réel les dossiers lourds et tous les artefacts de compilation Web, Python, Java et **LaTeX** :
      `**/node_modules/**`, `**/.venv/**`, `**/__pycache__/**`, `**/.pytest_cache/**`, `**/.ipynb_checkpoints/**`, `**/dist/**`, `**/build/**`, `**/.git/**`, `**/*.log`, `**/*.aux`, `**/*.fdb_latexmk`, `**/*.fls`, `**/*.synctex.gz`, `**/*.bbl`, `**/*.blg`, `**/*.out`, `**/*.toc`, `**/*.class`, `**/.env`, `**/.env.*`, `**/Thumbs.db`.
@@ -148,7 +154,7 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
    - `github` : `https://api.githubcopilot.com/mcp/` avec `oauth` lié aux variables d'environnement (puis `opencode mcp auth github`)
    - `sequential-thinking` : serveur local `npx -y @modelcontextprotocol/server-sequential-thinking` optimisé avec `"cwd": "~"`, `"pool": true`, `"protocol": "legacy"` (une seule instance Node mutualisée entre tous les dossiers)
 
-6. **Créer `global_rules.md`, le sous-agent `agents\gh.md`, les skills (`contract-first`, `wsl-projects`), les commandes (`contract.md`, `sync-wsl.md`), `watcher.ignore` et `permissions`** (voir §2 et §7), puis valider :
+6. **Créer `global_rules.md`, les sous-agents (`agents\gh.md`, `agents\reviewer.md`), les skills (`contract-first`, `wsl-projects`), les commandes (`contract.md`, `sync-wsl.md`, `handoff.md`), `watcher.ignore` et `permissions`** (voir §2 et §7), puis valider :
    ```powershell
    opencode debug config
    opencode reload
@@ -188,7 +194,7 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 
 | Modèle / Provider | Type | Paramètres | Quantification | Fenêtre effective | Taille disque | RAM estimée (avec KV `q8_0`) | Vitesse sur CPU | Meilleur usage |
 |---|---|---:|---|---:|---:|---:|---|---|
-| **Cloud (GitHub Copilot)** | En ligne | Modèle disponible/sélectionné dans OpenCode (`Ctrl + T` pour `intelligence`) | — | Selon le modèle cloud | 0 Go local | 0 Go local | Dépend du réseau | Mode standard `opencode` : code complexe, refactoring multi-fichiers, debug, WSL, MCP et `@gh` |
+| **Cloud (GitHub Copilot)** | En ligne | Modèle disponible/sélectionné dans OpenCode (`Ctrl + T` pour `intelligence`) | — | Selon le modèle cloud | 0 Go local | 0 Go local | Dépend du réseau | Mode standard `opencode` : code complexe, refactoring multi-fichiers, debug, WSL, MCP, `@gh` et `@reviewer` |
 | **`qwen3.5:4b`** | Local (Ollama) | 4,2 B | Quantification fournie par Ollama | 32 768 *(profilée)* | **3,3 Go** | Dépend de la session, contexte et cache KV | CPU limité à 14 threads, priorité basse | **Défaut hors-ligne Turbo** : code mono-fichier, rédaction et tâches locales rapides sans thinking |
 | **`qwen2.5-coder:3b`**, **`ministral-3:3b`** | Local (Ollama, optionnels) | — | Quantification fournie par Ollama | Selon le modèle lancé | 1,9 / 3,0 Go | Dépend du contexte | CPU limité par le profil | Modèles installés pouvant être sélectionnés explicitement en argument |
 
@@ -202,7 +208,7 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 
 ---
 
-## 5. Serveurs MCP, Skills personnalisés et pont WSL2
+## 5. Serveurs MCP, Subagents, Skills personnalisés et pont WSL2
 
 ### Les 5 serveurs MCP (`opencode.json`)
 
@@ -214,13 +220,12 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 | **`github`** | Distant | **Isolé dans `@gh`** (coupé dans `opencode-local`) | Lit et gère mes dépôts GitHub, branches, Issues, Pull Requests et workflows CI | Gratuit avec mon compte GitHub | **Nul (0 token)** sur `build` grâce à `github_*: deny` ; chargé uniquement dans `@gh` |
 | **`sequential-thinking`** | Local (`npx`) | Enregistré dans la configuration globale; désactivé dans `opencode-local` avec tous les MCP | Outil MCP présent en mode en ligne | Local | Absent du mode Turbo hors-ligne |
 
-### Comment utiliser `@gh` au lieu de désactiver/réactiver `github` manuellement
+### Sous-agents isolés (`@gh` et `@reviewer`)
 
-Plus besoin d'éditer `opencode.json` ni de lancer `opencode reload` pour économiser le contexte des ~46 outils GitHub :
-- Pour coder normalement : parler directement à OpenCode (`build`) — `github_*` est masqué et ne consomme rien.
-- Pour interagir avec GitHub : préfixer la demande par **`@gh`** dans le chat OpenCode (ex. `@gh liste mes 3 derniers dépôts` ou `@gh inspecte la dernière PR`), ou demander à l'agent principal d'utiliser le sous-agent `gh`.
+- **`@gh` (`~/.config/opencode/agents/gh.md`)** : garde les ~46 outils GitHub hors du prompt principal (`github_*: deny` sur `build`) et les active uniquement dans sa propre session enfant lorsqu'on préfixe par `@gh` ou qu'on demande une action GitHub.
+- **`@reviewer` (`~/.config/opencode/agents/reviewer.md`)** : sous-agent d'audit critique en lecture seule (`mode: subagent`, `edit: deny`), lancé dans une session fraîche pour relire froidement un diff Git, un notebook/script ML ou un document LaTeX et lister les problèmes par ordre de gravité (`Critique` → `Majeur` → `Mineur`) avec fichier et ligne exacts, sans jamais modifier le code lui-même.
 
-### Skills personnalisés & pont Windows → WSL2 (`@wsl-projects`, `@contract-first`)
+### Skills personnalisés, commandes & pont Windows → WSL2 (`@wsl-projects`, `@contract-first`, `/handoff`)
 
 1. **`wsl-projects` (`~/.config/opencode/skills/wsl-projects/SKILL.md` + `/sync-wsl`)** :
    - **Zéro double installation** : OpenCode tourne sur Windows et pilote tous les projets Linux situés dans `/home/jean/Documents_WSL` (`\\wsl.localhost\Ubuntu\home\jean\Documents_WSL`) via `wsl -d Ubuntu bash -lc "cd '/home/jean/Documents_WSL/<projet>' && ..."`.
@@ -228,6 +233,8 @@ Plus besoin d'éditer `opencode.json` ni de lancer `opencode reload` pour écono
    - **Auto-cicatrisation sans ralentir PowerShell** : aucun appel `wsl` n'est placé dans `$PROFILE` (la VM WSL ne démarre jamais inutilement à l'ouverture d'un terminal). Dès qu'OpenCode accède à `Documents_WSL` et repère un dossier ajouté ou supprimé, `scripts/sync_projects.py` (ou la commande `/sync-wsl`) met à jour automatiquement `SKILL.md` en UTF-8 sans BOM (`LF`).
 2. **`contract-first` (`~/.config/opencode/skills/contract-first/SKILL.md` + `/contract`)** :
    - Applique une conception par contrats formels (`requires`, `ensures`, invariants de boucle et terminaison) couplée à des tests de cas limites et un oracle aléatoire déterministe avant de livrer un algorithme critique.
+3. **`/handoff` (`~/.config/opencode/commands/handoff.md`)** :
+   - Génère un résumé structuré et auto-portant d'une longue session (contexte, choix techniques, fichiers modifiés, bugs résolus et prochaine action immédiate) prêt à copier-coller pour repartir dans une session neuve au contexte propre, sans aucune base vectorielle lourde en arrière-plan.
 
 ---
 
@@ -242,11 +249,15 @@ Plus besoin d'éditer `opencode.json` ni de lancer `opencode reload` pour écono
 #### Dans le chat OpenCode
 | Commande / Raccourci | Effet |
 |---|---|
+| `Tab` | Basculer instantanément entre l'agent d'édition **`build`** et l'agent d'exploration en lecture seule **`plan`** (`edit: deny`) |
 | `Ctrl + T` *(ou `Ctrl + P` → `variant`)* | Basculer la variante **`intelligence`** du modèle cloud (recommandée pour l'algorithmique, le debug ML et le multi-fichiers) |
 | `@gh <demande>` | Déléguer une action GitHub (repos, branches, Issues, PR, CI) au sous-agent isolé `gh` |
+| `@reviewer <cible>` *(ou demander d'utiliser `reviewer`)* | Lancer un audit critique en lecture seule (`edit: deny`) dans un contexte neuf (bugs, cas limites, fuite ML, LaTeX) |
 | `/contract <tâche>` *(ou `@contract-first`)* | Concevoir/auditer du code avec contrats formels (`requires`/`ensures`/invariants) + oracle aléatoire |
 | `@wsl-projects` *(ou auto par nom de projet)* | Explorer, compiler ou exécuter proprement un projet dans `/home/jean/Documents_WSL` |
 | `/sync-wsl` | Forcer la synchronisation de la liste et de la carte des projets WSL dans `wsl-projects` |
+| `/handoff [focus]` | Générer un bloc de passation compact prêt à coller pour continuer proprement dans une nouvelle session |
+| `/undo` / `/redo` | Annuler (ou rétablir) le dernier tour **et** ses modifications de fichiers grâce aux snapshots Git automatiques d'OpenCode v2 |
 | `/models` | Changer de modèle à la volée |
 | `/mcp` | Vérifier les serveurs MCP actifs dans la session courante (aucun serveur MCP en mode `opencode-local`) |
 | `/compact` | Résumer manuellement une longue conversation pour libérer du contexte |
