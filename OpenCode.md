@@ -2,7 +2,7 @@
 
 > **Date de référence de l'audit & optimisation :** 26 décembre 2026
 > **Machine :** PC Windows (`Aspire3` — Acer Aspire 3 `A315-44P`, Ryzen 7 5700U, 16 Go RAM, profil `C:\Users\jean` + WSL2 Ubuntu `/home/jean/Documents_WSL`)
-> **Version documentée :** OpenCode `v2.6.7` + Ollama `v0.40.26` + JPlag CLI `6.3.0` (WSL OpenJDK 25)
+> **Version documentée :** OpenCode `v2.6.7` + Ollama `v0.40.26`
 > **Sécurité :** ce document ne contient **aucune clé API, aucun token et aucun secret** — uniquement les noms des variables d'environnement.
 
 ---
@@ -43,7 +43,7 @@ opencode (en ligne — installation unique côté Windows)
   ├── @gh (agents/gh.md)               -> seul sous-agent autorisé pour GitHub MCP (edit: deny)
   ├── @reviewer (agents/reviewer.md)   -> sous-agent d'audit critique en lecture seule (edit: deny)
   ├── @contract-first + /contract      -> contrats formels (requires/ensures/invariants + oracle)
-  ├── @wsl-projects + /sync-wsl        -> pont propre vers WSL2 (/home/jean/Documents_WSL + jplag global)
+  ├── @wsl-projects + /sync-wsl        -> pont propre vers WSL2 (/home/jean/Documents_WSL)
   └── /handoff (commands/handoff.md)   -> relais propre vers une session neuve sans plugin mémoire lourd
 
 opencode-local (Turbo, hors-ligne — zéro doublon Ollama dans WSL)
@@ -81,7 +81,6 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 | **Skill & commande Projets WSL** | `skills\wsl-projects\SKILL.md` (`scripts\sync_projects.py`) + `commands\sync-wsl.md` | Actifs (`@wsl-projects` auto-détecté / `/sync-wsl`) |
 | **Commande Handoff inter-sessions** | `C:\Users\jean\.config\opencode\commands\handoff.md` | Active (`/handoff`, résumé compact prêt à coller dans une session fraîche) |
 | **Racine projets WSL2 (Ubuntu)** | `/home/jean/Documents_WSL` (`\\wsl.localhost\Ubuntu\home\jean\Documents_WSL`) | Pilotée depuis OpenCode Windows (LF préservé) |
-| **JPlag global dans WSL2** | `~/.local/share/jplag/jplag.jar` + lanceur `~/.local/bin/jplag` | Global (`JPlag CLI 6.3.0`, OpenJDK `25.0.5.1`, sans `sudo`) |
 | **Profil PowerShell (`$PROFILE`)** | `C:\Users\jean\OneDrive\Documenten\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` | `opencode-local`, `ask-local`, `ollama-off` (`qwen3.5:4b`, no-thinking, 32k, KV `q8_0`, Flash Attention, 14 threads `BelowNormal`) |
 | **API Ollama locale** | `http://127.0.0.1:11434/api/tags` | `v0.40.26`, 3 modèles installés (`qwen3.5:4b`, `qwen2.5-coder:3b`, `ministral-3:3b`) |
 | **Sauvegardes locales (`.bak`)** | `opencode.json.bak`, `global_rules.md.bak`, `$PROFILE.bak` | Présentes |
@@ -174,18 +173,6 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
       - les variables temporaires sont supprimées dans `finally`. Ollama n'est pas arrêté automatiquement; utiliser `ollama-off` pour libérer la RAM.
     - `OLLAMA_KEEP_ALIVE="45m"` est une variable d'environnement utilisateur Windows persistante, et n'est donc pas effacée par le `finally`.
 
-8. **Globaliser JPlag dans WSL2 (Ubuntu, sans `sudo`)** :
-   ```bash
-   mkdir -p ~/.local/share/jplag ~/.local/bin
-   # Placer le fat-JAR JPlag 6.3.0 dans ~/.local/share/jplag/jplag.jar
-   cat <<'EOF' > ~/.local/bin/jplag
-   #!/usr/bin/env bash
-   exec java -jar "$HOME/.local/share/jplag/jplag.jar" "$@"
-   EOF
-   chmod +x ~/.local/bin/jplag
-   jplag --help
-   ```
-
 ---
 
 ## 4. Choix et optimisation des modèles (Cloud vs Local)
@@ -275,13 +262,6 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 | `ollama ps` | Vérifier les modèles Ollama chargés |
 | `ollama-off` | Arrêter Ollama et libérer la RAM immédiatement |
 | `ask-local` | Interroger Ollama avec le modèle par défaut `qwen3.5:4b` et `--think=false` |
-
-#### Dans WSL Ubuntu (ou via `wsl -d Ubuntu bash -lc "..."`) — JPlag global (`6.3.0`)
-| Commande | Effet |
-|---|---|
-| `jplag -l python3 -M RUN_AND_VIEW -r rapport_nom /chemin/submissions` | Analyser un dossier de rendus Python (1 sous-dossier par étudiant) et ouvrir le viewer sur `http://localhost:1996/` |
-| `jplag -l python3 -bc /chemin/base -M RUN_AND_VIEW -r rapport_nom /chemin/submissions` | Même analyse en soustrayant d'abord le code squelette commun fourni par l'enseignant (`-bc`) |
-| `jplag -M VIEW /chemin/vers/rapport.jplag` | Ouvrir un rapport `.jplag` existant sur `http://localhost:1996/` sans relancer le calcul |
 
 ---
 
