@@ -2,7 +2,7 @@
 
 > **Date de référence de l'audit & optimisation :** 29 décembre 2026
 > **Machine :** PC Windows (`Aspire3` — Acer Aspire 3 `A315-44P`, Ryzen 7 5700U, 16 Go RAM, profil `C:\Users\jean` + WSL2 Ubuntu `/home/jean/Documents_WSL`)
-> **Version documentée :** OpenCode `v2.6.7` + Ollama `v0.40.26`
+> **Version documentée :** OpenCode `v2.7.0` + Ollama `v0.40.26`
 > **Sécurité :** ce document ne contient **aucune clé API, aucun token et aucun secret** — uniquement les noms des variables d'environnement.
 
 ---
@@ -26,7 +26,7 @@
 | Concept | Analogie simple | Réalité technique exacte | Exemple dans mon setup |
 |---|---|---|---|
 | **LLM** *(Large Language Model)* | Le **cerveau** qui lit et rédige | Modèle neuronal qui prédit le prochain token à partir d'un texte. Seul, il ne peut ni lire un dossier ni lancer une commande. | `ministral-3:3b`, `qwen3.5:4b`, modèles derrière Copilot |
-| **Agent IA** | Le **pilote** dans le cockpit | Programme qui place un LLM dans une boucle d'action : *raisonner → appeler un outil → lire le résultat → corriger → répondre*. | **OpenCode** (`v2.6.7`, `build` / `plan` via `Shift + Tab`, `/agents` ou `Ctrl + X` puis `A`) |
+| **Agent IA** | Le **pilote** dans le cockpit | Programme qui place un LLM dans une boucle d'action : *raisonner → appeler un outil → lire le résultat → corriger → répondre*. | **OpenCode** (`v2.7.0`, `build` / `plan` via `Shift + Tab`, `/agents` ou `Ctrl + X` puis `A`) |
 | **Subagent** *(Sous-agent)* | Le **spécialiste** dans un bureau séparé | Agent enfant doté de son propre contexte isolé et de permissions dédiées, qui exécute une tâche ciblée sans alourdir la session principale. | **`@gh`** (`agents/gh.md`), **`@reviewer`** (`agents/reviewer.md`) |
 | **Provider** *(Fournisseur)* | La **station-service / serveur** qui héberge le cerveau | Service (cloud ou local) qui expose une API permettant d'interroger un ou plusieurs LLM. | **GitHub Copilot** (cloud), **Ollama** (local) |
 | **MCP** *(Model Context Protocol)* | Les **prises USB universelles** | Protocole standard qui branche des outils externes (web, docs, GitHub, raisonnement) sur un agent sans coder d'intégration sur-mesure. | `tinyfish`, `context7`, `gh_grep`, `github`, `sequential-thinking` |
@@ -46,9 +46,10 @@ opencode (en ligne — installation unique côté Windows)
   ├── @wsl-projects + /sync-wsl        -> pont propre vers WSL2 (/home/jean/Documents_WSL)
   └── /handoff (commands/handoff.md)   -> relais propre vers une session neuve sans plugin mémoire lourd
 
-opencode-local (Turbo, hors-ligne — zéro doublon Ollama dans WSL)
+opencode-local (léger par défaut, hors-ligne — zéro doublon Ollama dans WSL)
   OpenCode --standalone -> Ollama Windows 127.0.0.1:11434
-  qwen3.5:4b | no-thinking | contexte 32768
+  qwen3.5:4b par défaut | variante turbo | no-thinking
+  qwen3.5:9b à la demande | variante think | contexte et budgets indépendants
   KV q8_0 | Flash Attention | 14 threads, priorité BelowNormal
   MCP désactivés | OLLAMA_KEEP_ALIVE=45m | ollama-off libère la RAM
 
@@ -57,9 +58,9 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 
 ### Rôle exact de chaque brique
 
-- **OpenCode (`v2.6.7`)** : mon **agent terminal unique côté Windows**. Il tourne en local avec un service d'arrière-plan (`http://127.0.0.1:28894`), lit mes fichiers Windows, pilote mes projets Linux dans WSL2 à la demande via `wsl -d Ubuntu bash -lc "..."` (sans nécessiter de seconde installation d'OpenCode dans WSL), applique mes règles globales et gère mes serveurs MCP, skills, commandes et sous-agents.
+- **OpenCode (`v2.7.0`)** : mon **agent terminal unique côté Windows**. Il tourne en local avec un service d'arrière-plan (`http://127.0.0.1:28894`), lit mes fichiers Windows, pilote mes projets Linux dans WSL2 à la demande via `wsl -d Ubuntu bash -lc "..."` (sans nécessiter de seconde installation d'OpenCode dans WSL), applique mes règles globales et gère mes serveurs MCP, skills, commandes et sous-agents.
 - **GitHub Copilot** : mon **fournisseur cloud** en mode `opencode` ; le modèle est sélectionné dans OpenCode (avec bascule `Ctrl + T` pour la variante `intelligence`, validée à **96/100** dans [Benchmark_OpenCode.md](./Benchmark_OpenCode.md)) et aucune valeur `model` n'est épinglée globalement.
-- **Ollama (`v0.40.26`)** : mon **unique moteur d'inférence local** (`http://127.0.0.1:11434`, installé uniquement sous Windows pour éviter toute duplication de poids sur le SSD). Trois modèles sont installés ; le profil Turbo exécute `qwen3.5:4b` sur le CPU et la RAM, avec l'accès cloud désactivé.
+- **Ollama (`v0.40.26`)** : mon **unique moteur d'inférence local** (`http://127.0.0.1:11434`, installé uniquement sous Windows pour éviter toute duplication de poids sur le SSD). Les profils locaux utilisent `qwen3.5:4b` comme modèle léger par défaut (variante `turbo`) et réservent `qwen3.5:9b` à la demande (variante `think`), avec des contextes et budgets configurés séparément. L'accès cloud est désactivé en mode local.
 
 ---
 
@@ -69,7 +70,7 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 
 | Élément | Valeur / Emplacement exact | État |
 |---|---|---|
-| **Version CLI OpenCode** | `opencode v2.6.7` | OK |
+| **Version CLI OpenCode** | `opencode v2.7.0` | OK |
 | **Service OpenCode local** | `http://127.0.0.1:28894` | Actif |
 | **Dossier de config global** | `C:\Users\jean\.config\opencode` | OK |
 | **Fichier de config global** | `C:\Users\jean\.config\opencode\opencode.json` | OK (UTF-8 sans BOM, zéro secret en clair) |
@@ -82,8 +83,8 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 | **Skill & commande Projets WSL** | `skills\wsl-projects\SKILL.md` (`scripts\sync_projects.py`) + `commands\sync-wsl.md` | Actifs (`@wsl-projects` auto-détecté / `/sync-wsl`) |
 | **Commande Handoff inter-sessions** | `C:\Users\jean\.config\opencode\commands\handoff.md` | Active (`/handoff`, résumé compact prêt à coller dans une session fraîche) |
 | **Racine projets WSL2 (Ubuntu)** | `/home/jean/Documents_WSL` (`\\wsl.localhost\Ubuntu\home\jean\Documents_WSL`) | Pilotée depuis OpenCode Windows (LF préservé) |
-| **Profil PowerShell (`$PROFILE`)** | `C:\Users\jean\OneDrive\Documenten\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` | `opencode-local`, `ask-local`, `ollama-off` (`qwen3.5:4b`, no-thinking, 32k, KV `q8_0`, Flash Attention, 14 threads `BelowNormal`) |
-| **API Ollama locale** | `http://127.0.0.1:11434/api/tags` | `v0.40.26`, 3 modèles installés (`qwen3.5:4b`, `qwen2.5-coder:3b`, `ministral-3:3b`) |
+| **Profil PowerShell (`$PROFILE`)** | `C:\Users\jean\OneDrive\Documenten\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` | `opencode-local`, `ask-local`, `ask-think`, `ollama-off`; profils `qwen3.5:4b` léger (`turbo`) et `qwen3.5:9b` à la demande (`think`), contextes/budgets séparés |
+| **API Ollama locale** | `http://127.0.0.1:11434/api/tags` | `v0.40.26`, profils Qwen locaux `qwen3.5:4b` (défaut) et `qwen3.5:9b` (à la demande); autres modèles installés en option |
 | **Sauvegardes locales (`.bak`)** | `opencode.json.bak`, `global_rules.md.bak`, `$PROFILE.bak` | Présentes |
 
 ### Configuration TUI globale : `cli.json`
@@ -162,13 +163,15 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
    - Installer Ollama (`winget install --id Ollama.Ollama --exact`, version `0.40.26`). Ne pas installer de second Ollama dans WSL.
    - Ouvrir **Gestionnaire des tâches (`Ctrl + Maj + Échap`) → Applications de démarrage → Ollama → Désactiver** (et quitter l'icône lama dans la barre des tâches) pour consommer **0 Mo de RAM au repos**.
 
-3. **Télécharger les 3 modèles locaux** :
+3. **Télécharger les modèles locaux** :
    ```powershell
+   ollama pull qwen3.5:4b
+   ollama pull qwen3.5:9b
    ollama pull qwen2.5-coder:3b
    ollama pull ministral-3:3b
-   ollama pull qwen3.5:4b
    ollama list
    ```
+   `qwen3.5:9b` est utilisé à la demande par `ask-think`; il n'est pas le modèle par défaut. Si l'espace disque est limité, ne télécharger que les modèles nécessaires.
 
 4. **Configurer les variables d'environnement utilisateur Windows** *(jamais en clair dans Git)* :
    - `TINYFISH_API_KEY`
@@ -193,9 +196,10 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
    - Emplacement exact sur `Aspire3` :
      `C:\Users\jean\OneDrive\Documenten\WindowsPowerShell\Microsoft.PowerShell_profile.ps1`
    - Le code source faisant foi est le profil PowerShell au chemin ci-dessus. En mode `opencode-local`, `execute` est refusé, tandis que `automations` et `websearch` sont désactivés (`false`). Les paramètres essentiels de la fonction sont :
-      - modèle par défaut `qwen3.5:4b`, lancé via `ollama/$m` et `opencode --standalone`;
-      - thinking désactivé via `settings.reasoningEffort = "none"` et le corps de requête `reasoning_effort = "none"`;
-      - contexte Ollama/OpenCode `32768`, budgets OpenCode `input=28000`, `output=4096`, compaction avec `keep.tokens=6000`, `buffer="25%"` et `background=false`;
+      - modèle léger par défaut `qwen3.5:4b`, lancé via `ollama/$m` et `opencode --standalone`; variante `turbo` disponible pour le profil léger;
+      - thinking désactivé pour le palier léger via `settings.reasoningEffort = "none"` et le corps de requête `reasoning_effort = "none"`;
+      - profil léger `qwen3.5:4b`: contexte Ollama/OpenCode `32768`, budgets OpenCode `input=28000`, `output=4096`, compaction avec `keep.tokens=6000`, `buffer="25%"` et `background=false`;
+      - profil à la demande `qwen3.5:9b` avec variante `think`: ses limites `context`, `input` et `output` sont définies séparément; elles ne reprennent pas automatiquement les valeurs du profil 4b.
       - Flash Attention, cache KV `q8_0`, un modèle chargé et une seule requête parallèle;
       - priorité `BelowNormal` et affinité processeur `0x3FFF` appliquées aux processus Ollama;
       - tous les serveurs MCP désactivés dans ce mode et fonctions Web/subagents/skills interdites à l'agent `build`;
@@ -211,16 +215,18 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 | Modèle / Provider | Type | Paramètres | Quantification | Fenêtre effective | Taille disque | RAM estimée (avec KV `q8_0`) | Vitesse sur CPU | Meilleur usage |
 |---|---|---:|---|---:|---:|---:|---|---|
 | **Cloud (GitHub Copilot)** | En ligne | Modèle disponible/sélectionné dans OpenCode (`Ctrl + T` pour `intelligence`) | — | Selon le modèle cloud | 0 Go local | 0 Go local | Dépend du réseau | Mode standard `opencode` : code complexe, refactoring multi-fichiers, debug, WSL, MCP, `@gh` et `@reviewer` |
-| **`qwen3.5:4b`** | Local (Ollama) | 4,2 B | Quantification fournie par Ollama | 32 768 *(profilée)* | **3,3 Go** | Dépend de la session, contexte et cache KV | CPU limité à 14 threads, priorité basse | **Défaut hors-ligne Turbo** : code mono-fichier, rédaction et tâches locales rapides sans thinking |
+| **`qwen3.5:4b`** | Local (Ollama) | 4,2 B | Quantification fournie par Ollama | 32 768 *(profil léger)* | **3,3 Go** | Dépend de la session, du contexte et du cache KV | CPU limité à 14 threads, priorité basse | **Défaut léger** : code mono-fichier, rédaction et tâches locales rapides sans thinking; variante `turbo` disponible |
+| **`qwen3.5:9b`** | Local (Ollama, à la demande) | 9 B | Quantification fournie par Ollama | Profil distinct, défini séparément | Selon la quantification installée | Dépend de son budget de contexte et de son cache KV | CPU limité par le profil | Tâches nécessitant davantage de raisonnement; variante `think`, lancée explicitement avec `ask-think` |
 | **`qwen2.5-coder:3b`**, **`ministral-3:3b`** | Local (Ollama, optionnels) | — | Quantification fournie par Ollama | Selon le modèle lancé | 1,9 / 3,0 Go | Dépend du contexte | CPU limité par le profil | Modèles installés pouvant être sélectionnés explicitement en argument |
 
-> **Total sur le SSD :** environ `8,2 Go` d'après `ollama list`. **Consommation RAM au repos :** viser `0 Mo` lorsque Ollama est arrêté avec `ollama-off`.
+> **Espace disque :** dépend des modèles effectivement téléchargés, notamment de la quantification de `qwen3.5:9b`. **Consommation RAM au repos :** viser `0 Mo` lorsque Ollama est arrêté avec `ollama-off`.
 
-### Profil Turbo : contexte 32k, cache compact et CPU maîtrisé
+### Profils locaux à deux paliers : léger par défaut, raisonnement à la demande
 
-- **Ollama** reçoit `OLLAMA_CONTEXT_LENGTH=32768`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_NUM_PARALLEL=1` et `OLLAMA_MAX_LOADED_MODELS=1`. OpenCode déclare également `limit.context=32768`, `input=28000` et `output=4096`; la compaction garde `6000` tokens et `buffer="25%"` avec `background=false`.
+- **Palier léger (`qwen3.5:4b`)** : profil par défaut, sans thinking; variante `turbo`. Ollama reçoit `OLLAMA_CONTEXT_LENGTH=32768`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_NUM_PARALLEL=1` et `OLLAMA_MAX_LOADED_MODELS=1`. OpenCode déclare `limit.context=32768`, `input=28000` et `output=4096`; la compaction garde `6000` tokens et `buffer="25%"` avec `background=false`.
+- **Palier raisonnement (`qwen3.5:9b`)** : démarré uniquement sur demande avec la variante `think`. Ses limites de contexte et budgets `input`/`output` sont configurés dans un profil distinct; elles ne partagent pas les valeurs du palier 4b. Les valeurs sont maintenues dans le profil PowerShell afin d'éviter d'appliquer par erreur le budget 32k du modèle léger au 9b.
 - Le processus Ollama est placé en priorité `BelowNormal` et son affinité CPU devient `0x3FFF` (14 des 16 threads logiques autorisés sur le Ryzen 7 5700U), afin de préserver les ressources système et d'éviter que la charge Ollama ne fasse décrocher le Wi-Fi.
-- `OLLAMA_KEEP_ALIVE=45m` est défini dans l'environnement utilisateur Windows. Ollama garde ainsi le modèle chargé après une requête; cela évite le rechargement et le coût de réchauffage du préfixe d'environ 6500 tokens d'outils lors de relances rapprochées. La commande `ollama-off` arrête Ollama lorsque la RAM doit être libérée.
+- `OLLAMA_KEEP_ALIVE=45m` est défini dans l'environnement utilisateur Windows. La commande `ollama-off` arrête Ollama lorsque la RAM doit être libérée.
 
 ---
 
@@ -266,7 +272,7 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 | Commande / Raccourci | Effet |
 |---|---|
 | `Shift + Tab` | Basculer entre l'agent d'édition **`build`** et l'agent d'exploration en lecture seule **`plan`** (`edit: deny`); `/agents` ou `Ctrl + X` puis `A` ouvre la sélection des agents |
-| `Ctrl + T` *(ou `Ctrl + P` → `variant`)* | Basculer la variante **`intelligence`** du modèle cloud (recommandée pour l'algorithmique, le debug ML et le multi-fichiers) |
+| `Ctrl + T` *(ou `Ctrl + P` → `variant`)* | Basculer la variante du modèle actif : `intelligence` côté cloud; en local, choisir `turbo` pour le palier léger `qwen3.5:4b` ou `think` pour le palier `qwen3.5:9b`. Cette touche ne change pas le modèle sélectionné. |
 | `@gh <demande>` | Déléguer une action GitHub (repos, branches, Issues, PR, CI) au sous-agent isolé `gh` |
 | `@reviewer <cible>` *(ou demander d'utiliser `reviewer`)* | Lancer un audit critique en lecture seule (`edit: deny`) dans un contexte neuf (bugs, cas limites, fuite ML, LaTeX) |
 | `/contract <tâche>` *(ou `@contract-first`)* | Concevoir/auditer du code avec contrats formels (`requires`/`ensures`/invariants) + oracle aléatoire |
@@ -282,15 +288,14 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 | Commande | Effet |
 |---|---|
 | `opencode` | Lancer OpenCode en mode normal (cloud GitHub Copilot et MCP en ligne; le modèle cloud n'est pas épinglé par `opencode.json`) |
-| `opencode-local` | Lancer OpenCode hors-ligne Turbo sur `qwen3.5:4b` par défaut (thinking désactivé, contexte 32k, KV `q8_0`, Flash Attention, aucun MCP actif) |
-| `opencode-local ministral-3:3b` | Choisir explicitement un autre modèle local installé; le profil applique aussi `reasoning_effort: "none"` |
-| `opencode-local qwen2.5-coder:3b` | Choisir explicitement le modèle de code léger installé; les réglages CPU/cache Turbo restent appliqués |
+| `opencode-local` | Lancer OpenCode hors-ligne sur `qwen3.5:4b` (modèle léger par défaut, sans thinking; variante `turbo`, contexte 32k et budgets du palier léger, KV `q8_0`, Flash Attention, aucun MCP actif) |
+| `ask-local` | Interroger le palier léger `qwen3.5:4b` avec thinking désactivé |
+| `ask-think` | Interroger à la demande `qwen3.5:9b` avec la variante `think` et ses propres limites de contexte/budgets |
+| `ollama-off` | Arrêter Ollama et libérer la RAM immédiatement |
 | `opencode debug config` | Vérifier que la configuration fusionnée d'OpenCode v2 est valide |
 | `opencode mcp list` | Vérifier l'état de connexion des 5 serveurs MCP |
 | `opencode reload` | Recharger `opencode.json`, `global_rules.md`, `skills/`, `commands/` et `agents/` à chaud |
 | `ollama ps` | Vérifier les modèles Ollama chargés |
-| `ollama-off` | Arrêter Ollama et libérer la RAM immédiatement |
-| `ask-local` | Interroger Ollama avec le modèle par défaut `qwen3.5:4b` et `--think=false` |
 
 ---
 
