@@ -61,7 +61,7 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 
 - **OpenCode (`v2.7.0`)** : mon **agent terminal unique côté Windows**. Il tourne en local avec un service d'arrière-plan (`http://127.0.0.1:28894`), lit mes fichiers Windows, pilote mes projets Linux dans WSL2 à la demande via `wsl -d Ubuntu bash -lc "..."` (sans nécessiter de seconde installation d'OpenCode dans WSL), applique mes règles globales et gère mes serveurs MCP, skills, commandes et sous-agents.
 - **GitHub Copilot** : mon **fournisseur cloud** en mode `opencode` ; le modèle est sélectionné dans OpenCode (avec bascule `Ctrl + T` pour la variante `intelligence`, validée à **96/100** dans [Benchmark_OpenCode.md](./Benchmark_OpenCode.md)) et aucune valeur `model` n'est épinglée globalement.
-- **Ollama (`v0.40.26`)** : mon **unique moteur d'inférence local** (`http://127.0.0.1:11434`, installé uniquement sous Windows pour éviter toute duplication de poids sur le SSD). Les profils locaux utilisent `qwen3.5:4b` comme modèle léger par défaut (variante `turbo`) et réservent `qwen3.5:9b` à la demande (variante `think`), avec des contextes et budgets configurés séparément. L'accès cloud est désactivé en mode local.
+- **Ollama (`v0.40.26`)** : mon **unique moteur d'inférence local** (`http://127.0.0.1:11434`, installé uniquement sous Windows pour éviter toute duplication de poids sur le SSD). Les profils locaux utilisent `qwen3.5:4b` par défaut et permettent de sélectionner `qwen3.5:9b` à la demande; les deux modèles utilisent la variante `turbo` par défaut et peuvent passer en `think` avec `-think` ou `Ctrl + T`. Leurs contextes et budgets sont configurés séparément. L'accès cloud est désactivé en mode local.
 
 ---
 
@@ -84,7 +84,7 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 | **Skill & commande Projets WSL** | `skills\wsl-projects\SKILL.md` (`scripts\sync_projects.py`) + `commands\sync-wsl.md` | Actifs (`@wsl-projects` auto-détecté / `/sync-wsl`) |
 | **Commande Handoff inter-sessions** | `C:\Users\jean\.config\opencode\commands\handoff.md` | Active (`/handoff`, résumé compact prêt à coller dans une session fraîche) |
 | **Racine projets WSL2 (Ubuntu)** | `/home/jean/Documents_WSL` (`\\wsl.localhost\Ubuntu\home\jean\Documents_WSL`) | Pilotée depuis OpenCode Windows (LF préservé) |
-| **Profil PowerShell (`$PROFILE`)** | `C:\Users\jean\OneDrive\Documenten\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` | `opencode-local`, `ask-local`, `ask-think`, `ollama-off`; profils `qwen3.5:4b` léger (`turbo`) et `qwen3.5:9b` à la demande (`think`), contextes/budgets séparés |
+| **Profil PowerShell (`$PROFILE`)** | `C:\Users\jean\OneDrive\Documenten\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` | `opencode-local`, `ask-local`, `ask-think`, `ollama-off`; profils `qwen3.5:4b` par défaut et `qwen3.5:9b` à la demande (variante `turbo` par défaut pour les deux, `think` avec `-think`), contextes/budgets séparés |
 | **API Ollama locale** | `http://127.0.0.1:11434/api/tags` | `v0.40.26`, seuls `qwen3.5:4b` et `qwen3.5:9b` sont installés (`4b` par défaut, `9b` à la demande) |
 | **Sauvegardes locales (`.bak`)** | `opencode.json.bak`, `global_rules.md.bak`, `$PROFILE.bak` | Présentes |
 
