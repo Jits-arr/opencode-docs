@@ -308,7 +308,11 @@ L'agent `plan` applique une règle générale `shell: ask`. Seules les commandes
     { "action": "shell", "resource": "git diff *", "effect": "allow" },
     { "action": "shell", "resource": "git log *", "effect": "allow" },
     { "action": "shell", "resource": "git show *", "effect": "allow" },
-    { "action": "shell", "resource": "git branch *", "effect": "allow" }
+    { "action": "shell", "resource": "git branch", "effect": "allow" },
+    { "action": "shell", "resource": "git branch --list*", "effect": "allow" },
+    { "action": "shell", "resource": "git branch -a*", "effect": "allow" },
+    { "action": "shell", "resource": "git branch -r*", "effect": "allow" },
+    { "action": "shell", "resource": "git branch -v*", "effect": "allow" }
   ]
 }
 ```
