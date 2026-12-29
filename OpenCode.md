@@ -1,6 +1,6 @@
 # OpenCode.md — Documentation complète de mon installation IA en terminal
 
-> **Date de référence de l'audit & optimisation :** 26 décembre 2026
+> **Date de référence de l'audit & optimisation :** 29 décembre 2026
 > **Machine :** PC Windows (`Aspire3` — Acer Aspire 3 `A315-44P`, Ryzen 7 5700U, 16 Go RAM, profil `C:\Users\jean` + WSL2 Ubuntu `/home/jean/Documents_WSL`)
 > **Version documentée :** OpenCode `v2.6.7` + Ollama `v0.40.26`
 > **Sécurité :** ce document ne contient **aucune clé API, aucun token et aucun secret** — uniquement les noms des variables d'environnement.
@@ -26,7 +26,7 @@
 | Concept | Analogie simple | Réalité technique exacte | Exemple dans mon setup |
 |---|---|---|---|
 | **LLM** *(Large Language Model)* | Le **cerveau** qui lit et rédige | Modèle neuronal qui prédit le prochain token à partir d'un texte. Seul, il ne peut ni lire un dossier ni lancer une commande. | `ministral-3:3b`, `qwen3.5:4b`, modèles derrière Copilot |
-| **Agent IA** | Le **pilote** dans le cockpit | Programme qui place un LLM dans une boucle d'action : *raisonner → appeler un outil → lire le résultat → corriger → répondre*. | **OpenCode** (`v2.6.7`, `build` / `plan` via `Tab`) |
+| **Agent IA** | Le **pilote** dans le cockpit | Programme qui place un LLM dans une boucle d'action : *raisonner → appeler un outil → lire le résultat → corriger → répondre*. | **OpenCode** (`v2.6.7`, `build` / `plan` via `Shift + Tab`, `/agents` ou `Ctrl + X` puis `A`) |
 | **Subagent** *(Sous-agent)* | Le **spécialiste** dans un bureau séparé | Agent enfant doté de son propre contexte isolé et de permissions dédiées, qui exécute une tâche ciblée sans alourdir la session principale. | **`@gh`** (`agents/gh.md`), **`@reviewer`** (`agents/reviewer.md`) |
 | **Provider** *(Fournisseur)* | La **station-service / serveur** qui héberge le cerveau | Service (cloud ou local) qui expose une API permettant d'interroger un ou plusieurs LLM. | **GitHub Copilot** (cloud), **Ollama** (local) |
 | **MCP** *(Model Context Protocol)* | Les **prises USB universelles** | Protocole standard qui branche des outils externes (web, docs, GitHub, raisonnement) sur un agent sans coder d'intégration sur-mesure. | `tinyfish`, `context7`, `gh_grep`, `github`, `sequential-thinking` |
@@ -38,7 +38,7 @@
 
 ```text
 opencode (en ligne — installation unique côté Windows)
-  OpenCode v2 + GitHub Copilot (Ctrl+T : variante intelligence | Tab : build <-> plan)
+  OpenCode v2 + GitHub Copilot (`Ctrl + T` : variante intelligence | `Shift + Tab` : build <-> plan; `/agents` ou `Ctrl + X` puis `A` pour choisir un agent)
   MCP web/docs/code en ligne ; github_* refusé sur build
   ├── @gh (agents/gh.md)               -> seul sous-agent autorisé pour GitHub MCP (edit: deny)
   ├── @reviewer (agents/reviewer.md)   -> sous-agent d'audit critique en lecture seule (edit: deny)
@@ -65,7 +65,7 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 
 ## 2. Vue d'ensemble de mon installation optimisée
 
-### Inventaire vérifié (mis à jour le 26/12/2026)
+### Inventaire vérifié (mis à jour le 29/12/2026)
 
 | Élément | Valeur / Emplacement exact | État |
 |---|---|---|
@@ -73,6 +73,7 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 | **Service OpenCode local** | `http://127.0.0.1:28894` | Actif |
 | **Dossier de config global** | `C:\Users\jean\.config\opencode` | OK |
 | **Fichier de config global** | `C:\Users\jean\.config\opencode\opencode.json` | OK (UTF-8 sans BOM, zéro secret en clair) |
+| **Configuration TUI globale** | `C:\Users\jean\.config\opencode\cli.json` | Notifications/sons, pliage de compaction et raccourcis personnalisés |
 | **Clés principales de `opencode.json`** | `$schema`, `mcp`, `watcher`, `permissions`, `instructions` | Configurées et validées (`opencode debug config`) |
 | **Fichier de règles globales** | `C:\Users\jean\.config\opencode\global_rules.md` | Allégé (< 20 lignes) + routage auto vers `wsl-projects` |
 | **Subagent GitHub isolé** | `C:\Users\jean\.config\opencode\agents\gh.md` | Actif (`@gh`, outils `github_*` disponibles uniquement dans son contexte isolé) |
@@ -85,6 +86,34 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 | **API Ollama locale** | `http://127.0.0.1:11434/api/tags` | `v0.40.26`, 3 modèles installés (`qwen3.5:4b`, `qwen2.5-coder:3b`, `ministral-3:3b`) |
 | **Sauvegardes locales (`.bak`)** | `opencode.json.bak`, `global_rules.md.bak`, `$PROFILE.bak` | Présentes |
 
+### Configuration TUI globale : `cli.json`
+
+Le fichier `C:\Users\jean\.config\opencode\cli.json` règle les notifications, l'affichage des compactions et les raccourcis TUI. Configuration documentée :
+
+```json
+{
+  "attention": {
+    "notifications": true,
+    "sound": true,
+    "volume": 0.4,
+    "sound_pack": "opencode.default"
+  },
+  "experimental": {
+    "compaction_fold": true
+  },
+  "keybinds": {
+    "session.toggle.thinking": "<leader>h",
+    "diff.open": "<leader>d",
+    "variant.list": "<leader>v"
+  }
+}
+```
+
+Le leader utilise la touche définie par OpenCode (par défaut `Ctrl + X`). `compaction_fold` affiche une compaction terminée sous forme repliable.
+
+Dans `opencode.json`, le formateur `latexindent` est désactivé explicitement avec `formatter.latexindent.disabled: true`.
+
+`build` et `plan` se basculent avec `Shift + Tab`; la sélection des agents reste accessible via `/agents` ou `Ctrl + X` puis `A`.
 ### Rôle de chaque fichier et optimisations appliquées
 
 1. **`C:\Users\jean\.config\opencode\opencode.json` (UTF-8 sans BOM)**
@@ -104,9 +133,9 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
    - **`permissions`** (où la dernière règle correspondante l'emporte) :
      1. **Protection hors-projet (`external_directory: ask`)** : oblige OpenCode v2 à demander confirmation avant d'accéder à un dossier situé en dehors du projet ouvert.
      2. **Débogage LaTeX préservé** : bloque les gros dossiers (`node_modules`, `.venv`, `__pycache__`, `dist`, `build`, `.git`, `Thumbs.db`) et uniquement les journaux JS parasites (`*npm-debug.log*`, `*yarn-error.log*`), **sans bloquer `*.log` globalement**, afin qu'OpenCode puisse lire `main.log` quand `pdflatex` ou `latexmk` rencontre une erreur de compilation.
-     3. **Protection des secrets en lecture** : refuse `read` sur `*.env`, `*.env.*`, `*.pem`, `*.key`, `*id_rsa*`, `*id_ed25519*`, puis réautorise explicitement `read` sur `*.env.example`.
+     3. **Protection des secrets en lecture et en modification** : refuse `read` et `edit` sur `*.env`, `*.env.*`, `*.pem`, `*.key`, `*id_rsa*`, `*id_ed25519*`; autorise explicitement `read` et `edit` sur `*.env.example`. À la racine, la règle GitHub `github_*: deny` reste en place.
      4. **Isolation GitHub MCP** : `{ "action": "github_*", "resource": "*", "effect": "deny" }` à la racine.
-     5. **Garde-fous `shell` sur les commandes destructives** *(voir bloc JSON complet au §7)* : blocage dur (`deny`, non contournable par `Allow always`) des opérations catastrophiques (`git push --force *`, `git push -f *`, `wsl --unregister *`, `Format-Volume *`, `diskpart *`) et confirmation explicite (`ask`) sur toute suppression récursive ou réinitialisation Git destructive (`rm -rf *`, `Remove-Item *-Recurse*`, `git reset --hard *`, `git clean -f*`, `git branch -D *`, `rmdir /s *`, `del /s *`).
+     5. **Garde-fous `shell` sur les commandes destructives** *(voir bloc JSON complet au §7)* : blocage dur (`deny`, non contournable par `Allow always`) des opérations catastrophiques (`git push --force *`, `git push -f *`, `wsl --unregister *`, `Format-Volume *`, `diskpart *`) et confirmation explicite (`ask`) sur toute suppression récursive ou réinitialisation Git destructive (`rm -rf *`, `Remove-Item *-Recurse*` (alias PowerShell `rm`/`ri`), `del /s *`, `rmdir /s *` / `rd /s *`, `git push --force-with-lease *`, `git reset --hard *`, `git clean -f*`, `git checkout -- *`, `git restore *`, `git branch -D *`).
 
 ### Variables d'environnement détectées (noms uniquement, zéro valeur)
 
@@ -114,7 +143,7 @@ Garde-fous globaux : watcher.ignore (21 motifs) + permissions (secrets, external
 |---|---|---|
 | **Utilisateur Windows** | `OPENCODE_GITHUB_CLIENT_ID`, `OPENCODE_GITHUB_CLIENT_SECRET`, `TINYFISH_API_KEY` | Identifiants OAuth de l'app GitHub MCP et clé API TinyFish |
 | **Utilisateur Windows** | `OLLAMA_KEEP_ALIVE` | Valeur vérifiée : `45m`; conserve le modèle chargé entre les relances rapprochées |
-| **Temporaires (`opencode-local`)** | `OLLAMA_NO_CLOUD`, `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_NUM_PARALLEL`, `OLLAMA_MAX_LOADED_MODELS`, `OLLAMA_CONTEXT_LENGTH`, `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_AUTOUPDATE`, `OPENCODE_CONFIG_CONTENT` | Injectées pour la session locale puis supprimées automatiquement dans le bloc `finally`; `OLLAMA_KEEP_ALIVE` reste une variable utilisateur |
+| **Variables de `opencode-local`** | `OPENCODE_CONFIG_CONTENT`, `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_AUTOUPDATE`, `OLLAMA_NO_CLOUD`, `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_NUM_PARALLEL`, `OLLAMA_MAX_LOADED_MODELS`, `OLLAMA_CONTEXT_LENGTH` | Le bloc `finally` supprime seulement les quatre premières; les variables `OLLAMA_*` de réglage restent dans le terminal. `OLLAMA_KEEP_ALIVE` reste une variable utilisateur persistante. |
 
 ---
 
@@ -147,11 +176,11 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
    - `OLLAMA_KEEP_ALIVE=45m`
 
 5. **Configurer les 5 serveurs MCP dans `C:\Users\jean\.config\opencode\opencode.json` (`mcp.servers`, UTF-8 sans BOM)** :
-   - `tinyfish` : `https://agent.tinyfish.ai/mcp` avec en-tête `X-API-Key: "{env:TINYFISH_API_KEY}"`
+   - `tinyfish` : `https://agent.tinyfish.ai/mcp`, `oauth: false`; si l'instance requiert la clé API, l'en-tête doit référencer `X-API-Key: "{env:TINYFISH_API_KEY}"` (aucune valeur de clé dans le fichier)
    - `context7` : `https://mcp.context7.com/mcp`
    - `gh_grep` : `https://mcp.grep.app`
    - `github` : `https://api.githubcopilot.com/mcp/` avec `oauth` lié aux variables d'environnement (puis `opencode mcp auth github`)
-   - `sequential-thinking` : serveur local `npx -y @modelcontextprotocol/server-sequential-thinking` optimisé avec `"cwd": "~"`, `"pool": true`, `"protocol": "legacy"` (une seule instance Node mutualisée entre tous les dossiers)
+   - `sequential-thinking` : serveur local `npx -y @modelcontextprotocol/server-sequential-thinking` avec `"cwd": "~"`, `"pool": true`, `"protocol": "auto"` et `"disabled": true` (une seule instance Node mutualisée, mais non connectée)
 
 6. **Créer `global_rules.md`, les sous-agents (`agents\gh.md`, `agents\reviewer.md`), les skills (`contract-first`, `wsl-projects`), les commandes (`contract.md`, `sync-wsl.md`, `handoff.md`), `watcher.ignore` et `permissions`** (voir §2 et §7), puis valider :
    ```powershell
@@ -163,14 +192,14 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 7. **Configurer la fonction `opencode-local` dans `$PROFILE`** :
    - Emplacement exact sur `Aspire3` :
      `C:\Users\jean\OneDrive\Documenten\WindowsPowerShell\Microsoft.PowerShell_profile.ps1`
-   - Le code source faisant foi est le profil PowerShell au chemin ci-dessus. Les paramètres essentiels de la fonction sont :
+   - Le code source faisant foi est le profil PowerShell au chemin ci-dessus. En mode `opencode-local`, `execute` est refusé, tandis que `automations` et `websearch` sont désactivés (`false`). Les paramètres essentiels de la fonction sont :
       - modèle par défaut `qwen3.5:4b`, lancé via `ollama/$m` et `opencode --standalone`;
       - thinking désactivé via `settings.reasoningEffort = "none"` et le corps de requête `reasoning_effort = "none"`;
       - contexte Ollama/OpenCode `32768`, budgets OpenCode `input=28000`, `output=4096`, compaction avec `keep.tokens=6000`, `buffer="25%"` et `background=false`;
       - Flash Attention, cache KV `q8_0`, un modèle chargé et une seule requête parallèle;
       - priorité `BelowNormal` et affinité processeur `0x3FFF` appliquées aux processus Ollama;
       - tous les serveurs MCP désactivés dans ce mode et fonctions Web/subagents/skills interdites à l'agent `build`;
-      - les variables temporaires sont supprimées dans `finally`. Ollama n'est pas arrêté automatiquement; utiliser `ollama-off` pour libérer la RAM.
+      - le bloc `finally` supprime uniquement `OPENCODE_CONFIG_CONTENT`, `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_AUTOUPDATE` et `OLLAMA_NO_CLOUD`; les variables `OLLAMA_*` permanentes du terminal sont préservées. Ollama n'est pas arrêté automatiquement; utiliser `ollama-off` pour libérer la RAM.
     - `OLLAMA_KEEP_ALIVE="45m"` est une variable d'environnement utilisateur Windows persistante, et n'est donc pas effacée par le `finally`.
 
 ---
@@ -201,11 +230,11 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 
 | Serveur MCP | Type | Mode d'exposition | Ce qu'il fait | Gratuit vs Crédits | Impact sur le contexte principal |
 |---|---|---|---|---|---|
-| **`tinyfish`** | Distant | Actif en ligne (coupé dans `opencode-local`) | Recherche web (`TinySearch`), lecture de pages JS (`TinyFetch`), navigateur cloud autonome (`TinyAgent`) | `TinySearch` / `TinyFetch` gratuits dans les limites ; `TinyAgent` sur crédits | Moyen |
+| **`tinyfish`** | Distant (`https://agent.tinyfish.ai/mcp`, `oauth: false`) | Configuré en ligne (coupé dans `opencode-local`) | Recherche web (`TinySearch`), lecture de pages JS (`TinyFetch`), navigateur cloud autonome (`TinyAgent`) | `TinySearch` / `TinyFetch` gratuits dans les limites ; `TinyAgent` sur crédits | Moyen |
 | **`context7`** | Distant | Actif en ligne (coupé dans `opencode-local`) | Récupère la documentation officielle à jour et versionnée des librairies | Gratuit | Très faible (~2 outils) |
 | **`gh_grep`** | Distant | Actif en ligne (coupé dans `opencode-local`) | Recherche de vrais extraits de code dans les dépôts GitHub publics | 100 % gratuit, sans compte | Très faible |
 | **`github`** | Distant | **Isolé dans `@gh`** (coupé dans `opencode-local`) | Lit et gère mes dépôts GitHub, branches, Issues, Pull Requests et workflows CI | Gratuit avec mon compte GitHub | **Nul (0 token)** sur `build` grâce à `github_*: deny` ; chargé uniquement dans `@gh` |
-| **`sequential-thinking`** | Local (`npx`) | Enregistré dans la configuration globale; désactivé dans `opencode-local` avec tous les MCP | Outil MCP présent en mode en ligne | Local | Absent du mode Turbo hors-ligne |
+| **`sequential-thinking`** | Local (`npx`, `protocol: auto`, `pool: true`) | Enregistré mais `disabled: true` dans la configuration globale | Non connecté, même en mode en ligne | Local | Absent du mode Turbo hors-ligne |
 
 ### Sous-agents isolés (`@gh` et `@reviewer`)
 
@@ -236,7 +265,7 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 #### Dans le chat OpenCode
 | Commande / Raccourci | Effet |
 |---|---|
-| `Tab` | Basculer instantanément entre l'agent d'édition **`build`** et l'agent d'exploration en lecture seule **`plan`** (`edit: deny`) |
+| `Shift + Tab` | Basculer entre l'agent d'édition **`build`** et l'agent d'exploration en lecture seule **`plan`** (`edit: deny`); `/agents` ou `Ctrl + X` puis `A` ouvre la sélection des agents |
 | `Ctrl + T` *(ou `Ctrl + P` → `variant`)* | Basculer la variante **`intelligence`** du modèle cloud (recommandée pour l'algorithmique, le debug ML et le multi-fichiers) |
 | `@gh <demande>` | Déléguer une action GitHub (repos, branches, Issues, PR, CI) au sous-agent isolé `gh` |
 | `@reviewer <cible>` *(ou demander d'utiliser `reviewer`)* | Lancer un audit critique en lecture seule (`edit: deny`) dans un contexte neuf (bugs, cas limites, fuite ML, LaTeX) |
@@ -267,6 +296,37 @@ Pour remonter cet environnement à l'identique sur un nouveau PC Windows (avec N
 
 ## 7. Sécurité, garde-fous `shell`, maintenance et dépannage rapide
 
+### Permissions de l'agent `plan`
+
+L'agent `plan` applique une règle générale `shell: ask`. Seules les commandes Git strictement consultatives sont explicitement autorisées sans confirmation : `git status`, `git diff`, `git log`, `git show` et `git branch` (lecture des branches uniquement). Toute autre commande shell reste soumise à confirmation. Ce réglage est propre à l'agent `plan` et ne remplace pas les garde-fous racine ci-dessous.
+
+```json
+{
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git diff *", "effect": "allow" },
+    { "action": "shell", "resource": "git log *", "effect": "allow" },
+    { "action": "shell", "resource": "git show *", "effect": "allow" },
+    { "action": "shell", "resource": "git branch *", "effect": "allow" }
+  ]
+}
+```
+### Permissions racine `edit` et `github_*`
+
+Les règles racine bloquent `edit` pour `*.env`, `*.env.*`, `*.pem`, `*.key`, `*id_rsa*` et `*id_ed25519*`, puis autorisent explicitement `edit` pour `*.env.example`. Garder également `github_*: deny` à la racine : les outils GitHub restent réservés au sous-agent `@gh`. Exemple :
+
+```json
+{ "action": "edit", "resource": "*.env", "effect": "deny" },
+{ "action": "edit", "resource": "*.env.*", "effect": "deny" },
+{ "action": "edit", "resource": "*.pem", "effect": "deny" },
+{ "action": "edit", "resource": "*.key", "effect": "deny" },
+{ "action": "edit", "resource": "*id_rsa*", "effect": "deny" },
+{ "action": "edit", "resource": "*id_ed25519*", "effect": "deny" },
+{ "action": "edit", "resource": "*.env.example", "effect": "allow" },
+{ "action": "github_*", "resource": "*", "effect": "deny" }
+```
+
 ### Garde-fous `shell` dans `opencode.json` (OpenCode v2)
 
 Le shell local n'étant pas exécuté dans un conteneur isolé, les règles suivantes sont ajoutées **à la fin** du tableau `permissions` de `C:\Users\jean\.config\opencode\opencode.json` (en v2, la dernière règle correspondante l'emporte et un `deny` configuré ne peut jamais être contourné par un ancien `Allow always`) :
@@ -277,6 +337,7 @@ Le shell local n'étant pas exécuté dans un conteneur isolé, les règles suiv
 { "action": "shell", "resource": "wsl --unregister *", "effect": "deny" },
 { "action": "shell", "resource": "Format-Volume *", "effect": "deny" },
 { "action": "shell", "resource": "diskpart *", "effect": "deny" },
+{ "action": "shell", "resource": "git push --force-with-lease *", "effect": "ask" },
 { "action": "shell", "resource": "rm -rf *", "effect": "ask" },
 { "action": "shell", "resource": "rm -fr *", "effect": "ask" },
 { "action": "shell", "resource": "Remove-Item *-Recurse*", "effect": "ask" },
@@ -288,6 +349,7 @@ Le shell local n'étant pas exécuté dans un conteneur isolé, les règles suiv
 { "action": "shell", "resource": "git reset --hard *", "effect": "ask" },
 { "action": "shell", "resource": "git clean -f*", "effect": "ask" },
 { "action": "shell", "resource": "git checkout -- *", "effect": "ask" },
+{ "action": "shell", "resource": "git restore *", "effect": "ask" },
 { "action": "shell", "resource": "git branch -D *", "effect": "ask" }
 ```
 
